@@ -2,8 +2,9 @@
 
 Patches Apple's IIe Startup (the Mac side of the Apple IIe Card for LC-family
 Macs) so it runs with 32-bit addressing on. Versions 2.2.1 and 2.2.2d1 are
-supported. The patched app passes its startup checks in a 32-bit System 7.5.3
-under MAME. It has not yet run against a real card.
+supported. In Snow, which emulates the card, the patched app runs the IIe with
+32-bit addressing on, on an LC II (10 MB) and an LC III (12 MB). It has not yet
+run against a real card.
 
 ## Use it
 
@@ -36,6 +37,9 @@ touched.
    `core/src/mac/maclc/pds_iie/mod.rs`). So when `MMU32Bit` is set, the patch
    keeps `$FEE00000` and installs no hook. The original two instructions now
    sit in the unreachable `Fatal(46)` call and run only in 24-bit mode.
+   Without this change the LC III fails in 32-bit mode with fatal error
+   #10019; the LC II happens to survive, because its V8 decodes A23 to A0
+   either way.
 3. **SIZE -1.** Sets `is32BitCompatible` (flags `$5840` to `$58C0`).
 
 ## What the audit found clean
@@ -56,18 +60,35 @@ Not audited: the ProDOS File System INIT and the `.PAP` DRVR.
 
 ## How it was verified
 
-- `harness/mame/` boots a cloned System 7.5.3 disk on MAME `maclc3` with
-  IIe Startup in Startup Items. A Lua script reads `MMU32Bit` and takes
-  screenshots. With PRAM `$8A |= $05` (32-bit), `MMU32Bit` reads 1. The
-  original then shows the 32-bit alert (`out/mame-lc3-32bit-original.png`),
-  and the patched app gets past the gate to "You must have an Apple IIe Card
-  installed" (`out/mame-lc3-32bit-patched.png`). MAME has no IIe Card device,
-  so this is as far as an emulator can go.
+- **Snow** (`harness/snow/`). A small `snow_core` program boots System 7.5.3
+  from SCSI with IIe Startup in Startup Items and a IIe Card in the PDS slot,
+  saves screenshots at set emulated seconds, and can type into the Mac
+  (`--type 420:PRINT 6*7\n`). Snow commit `85608d80`.
+
+  | Machine, mode | Original | Gate removed only | Patched |
+  | --- | --- | --- | --- |
+  | LC II 10 MB, 24-bit | IIe runs | | |
+  | LC II 10 MB, 32-bit | 32-bit alert | IIe runs | IIe runs |
+  | LC III 12 MB, 24-bit | IIe runs | | |
+  | LC III 12 MB, 32-bit | 32-bit alert (`out/snow-lc3-32bit-original.png`) | fatal error #10019 (`out/snow-lc3-32bit-gateonly.png`) | IIe runs (`out/snow-lc3-32bit-patched-typing.png`) |
+
+  "IIe runs" means the Applesoft prompt, typed lines that execute
+  (`PRINT 6*7`, a `FOR` loop), and on the LC II a DOS 3.3 boot from the card's
+  5.25" drive. On the LC II, every IIe screen of the patched app in 32-bit mode
+  matched the original in 24-bit mode byte for byte, apart from the cursor
+  blink. Two things fail the same way in both modes, so they are not caused by
+  the patch: the hi-res screen stays black, and the DOS 3.3 System Master stops
+  after its banner.
+- **MAME** (`harness/mame/`). MAME has no IIe Card, so it shows only that the
+  gate is gone. With PRAM `$8A |= $05`, `MMU32Bit` reads 1. The original shows
+  the 32-bit alert (`out/mame-lc3-32bit-original.png`), and the patched app
+  goes on to "You must have an Apple IIe Card installed"
+  (`out/mame-lc3-32bit-patched.png`).
 
 ## Real hardware test plan
 
-The remaining risk is hardware. Apple may have gated 32-bit mode because of
-something on the card itself, which no static analysis can rule out.
+Snow models the card from documentation and testing, not from its schematics,
+so a real card is still the final word.
 
 1. Use a supported Mac, System 7.1 to 7.5.5, with 8 MB of RAM or less first
    and Virtual Memory off. The trap handlers run at interrupt time, and a VM
@@ -89,4 +110,5 @@ something on the card itself, which no static analysis can rule out.
 - `out/` holds the patched apps, the floppy image and the A/B screenshots.
 - `tools/patch32.py` is the patcher.
 - `tools/disasm68k.py` and `tools/jumptable.py` turn resources into listings.
+- `harness/snow/` holds the Snow harness (`src/main.rs`, `run.sh`).
 - `harness/mame/` holds the MAME A/B boot (`mkdisks.sh`, `run.sh`, `snap.lua`).
