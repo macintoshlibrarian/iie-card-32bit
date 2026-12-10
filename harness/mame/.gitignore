@@ -1,0 +1,6 @@
+*.hd
+nv_*/
+cfg_*/
+snap_*/
+log_*.txt
+*.bin

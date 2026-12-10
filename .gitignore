@@ -1,0 +1,8 @@
+# Apple's software stays out of the repo: bring your own copy and run the patcher.
+orig/
+out/*.bin
+out/*.dsk
+work/
+tools/.venv/
+__pycache__/
+.DS_Store
