@@ -6,6 +6,8 @@ supported. In Snow, which emulates the card, the patched app runs the IIe with
 32-bit addressing on, on an LC II (10 MB) and an LC III (12 MB). It has not yet
 run against a real card.
 
+![One boot of an emulated LC III: the Memory control panel shows 32-bit addressing on, then the Apple IIe Card runs typed Applesoft](out/proof-32bit-lc3.png)
+
 ## Why it needed 24-bit mode
 
 It is an addressing-mode problem, but not the usual memory problem. Most
