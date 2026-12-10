@@ -35,13 +35,25 @@ why it is only 26 bytes, and why 24-bit mode behaves exactly as before.
 
 ## Use it
 
+The repo holds no Apple software. Download `Apple IIe Card.zip` from the
+Asimov archive
+(https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/hardware/processor/Apple%20IIe%20Card.zip),
+install hfsutils (`brew install hfsutils`), and run:
+
 ```
-python3 tools/patch32.py "orig/IIe Startup 2.2.2d1.bin" "out/IIe Startup 2.2.2d1 32-bit.bin"
+python3 tools/build_disk.py "Apple IIe Card.zip"
 ```
 
-Input and output are MacBinary. `out/IIe Startup 32-bit.dsk` is a 1.44 MB HFS
-disk holding both patched versions, each named `IIe Startup` in its own
-folder. Keep PRODOS and BASIC.SYSTEM next to the app as usual.
+That writes `out/IIe Startup 32-bit.dsk`, a 1.44 MB HFS disk with one folder per
+version (2.2.2d1 and 2.2.1). Each folder holds the patched `IIe Startup` with
+PRODOS and BASIC.SYSTEM beside it, as the app expects. Copy a folder to your
+hard disk.
+
+To patch a copy of IIe Startup you already have, as a MacBinary file:
+
+```
+python3 tools/patch32.py "IIe Startup.bin" "IIe Startup 32-bit.bin"
+```
 
 ## What the patch changes
 
@@ -133,8 +145,8 @@ so a real card is still the final word.
 
 ## Layout
 
-- `orig/` holds the source archives and the extracted MacBinary files.
-- `out/` holds the patched apps, the floppy image and the A/B screenshots.
+- `out/` holds the A/B screenshots, and the built disk once you run `build_disk.py`.
+- `tools/build_disk.py` builds the patched disk from the Asimov zip.
 - `tools/patch32.py` is the patcher.
 - `tools/disasm68k.py` and `tools/jumptable.py` turn resources into listings.
 - `harness/snow/` holds the Snow harness (`src/main.rs`, `run.sh`).
