@@ -6,6 +6,33 @@ supported. In Snow, which emulates the card, the patched app runs the IIe with
 32-bit addressing on, on an LC II (10 MB) and an LC III (12 MB). It has not yet
 run against a real card.
 
+## Why it needed 24-bit mode
+
+It is an addressing-mode problem, but not the usual memory problem. Most
+classic Mac software that broke in 32-bit mode kept flags in the top byte of
+memory pointers. The hardware ignored that byte in 24-bit mode, and in 32-bit
+mode it became part of the address. IIe Startup doesn't do that. It manages
+memory the way Apple recommended, and the card runs on its own 256 KB of RAM,
+not the Mac's.
+
+Two things stopped it:
+
+1. **A deliberate refusal.** At launch the app asks the system whether 32-bit
+   addressing is on and quits if it is. This check guards nothing by itself.
+2. **One address that exists only in 24-bit mode.** This is the real problem,
+   and it concerns where the hardware places the card, not memory. On the
+   68030-based LC models (LC II, LC III, Color Classic and similar), the app
+   talks to the card through a small window at `$FC0000`. That window exists
+   only in the 24-bit address map. With 32-bit addressing on, the same address
+   points at the Mac's own I/O chips, so the app can't find the card; the LC III
+   then stops with error #10019. The card also answers at its normal slot
+   address, `$FEE00000`, in both modes, and the original 68020 LC already uses
+   it. The patch makes the 68030 machines use that address whenever 32-bit
+   addressing is on.
+
+So the fix changes where the card is found, not how memory is handled. That is
+why it is only 26 bytes, and why 24-bit mode behaves exactly as before.
+
 ## Use it
 
 ```
