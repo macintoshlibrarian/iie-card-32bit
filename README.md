@@ -2,9 +2,8 @@
 
 Patches Apple's IIe Startup (the Mac side of the Apple IIe Card for LC-family
 Macs) so it runs with 32-bit addressing on. Versions 2.2.1 and 2.2.2d1 are
-supported. In Snow, which emulates the card, the patched app runs the IIe with
-32-bit addressing on, on an LC II (10 MB) and an LC III (12 MB). It has not yet
-run against a real card.
+supported. Tested on an LC III and an LC475 with the patched 2.2.2d1, and
+with other models in Snow.
 
 ![One boot of an emulated LC III: the Memory control panel shows 32-bit addressing on, then the Apple IIe Card runs typed Applesoft](out/proof-32bit-lc3.png)
 
@@ -21,19 +20,35 @@ Two things stopped it:
 
 1. **A deliberate refusal.** At launch the app asks the system whether 32-bit
    addressing is on and quits if it is. This check guards nothing by itself.
-2. **One address that exists only in 24-bit mode.** This is the real problem,
-   and it concerns where the hardware places the card, not memory. On the
-   68030-based LC models (LC II, LC III, Color Classic and similar), the app
-   talks to the card through a small window at `$FC0000`. That window exists
-   only in the 24-bit address map. With 32-bit addressing on, the same address
-   points at the Mac's own I/O chips, so the app can't find the card; the LC III
-   then stops with error #10019. The card also answers at its normal slot
-   address, `$FEE00000`, in both modes, and the original 68020 LC already uses
-   it. The patch makes the 68030 machines use that address whenever 32-bit
-   addressing is on.
+2. **A signal that hides the card's registers.** This is the real problem, and
+   it concerns the hardware, not memory. The slot's `/FC3` line tells the card
+   which memory map is in use. Measured on a real LC III, the card shows its
+   registers only while `/FC3` is low (24-bit). While it is high (32-bit), every
+   slot address tried reads the card's 128-byte declaration ROM, and writes do
+   nothing. So the app can't find its card at any address; 2.2.2d1 then stops
+   with error #10019, and 2.2.1 says the card is defective.
 
-So the fix changes where the card is found, not how memory is handled. That is
-why it is only 26 bytes, and why 24-bit mode behaves exactly as before.
+`/FC3` is under software control, through bit 3 of VIA2 port B via the chipset.
+
+The VIA bit tells the chipset whether the mac is in 24 or 32-bit mode which in
+turn toggles the `/FC3` line on the PDS slot. So far the only effect we know
+of this bit on the chipset itself is that V8 will ignore address bit 31 in
+24-bit mode. It doesn't seem to even do that on Sonora and later. It can also
+change what addresses the card answers to on the slot, but we have no clear
+evidence here of whether this is something the chipset or the card does.
+
+This bit is normally driven by the ROM SwapMMUMode on the LC since it has no MMU.
+On 68030 and 68040 machines however, the ROM leaves it set always.
+
+The Apple IIe Startup application hacks around this by installing a patch to
+SwapMMUMode, to force it to set the VIA bit based on the MMU mode on all
+machines other than the LC. This makes the card work in 24-bit mode on LC II
+and later.
+
+This patch forces it low at all times while the app runs with 32-bit addressing on
+instead. On the LC III and LC 475, we observed that nothing changes in the RAM,
+ROM and video addresses tested, including RAM above 14 MB. Started in 24-bit mode,
+the app behaves as before.
 
 ## Use it
 
@@ -61,27 +76,22 @@ python3 tools/patch32.py "IIe Startup.bin" "IIe Startup 32-bit.bin"
 
 Every patch site is found by byte signature and must match exactly once, so an
 unknown build is refused instead of patched blindly. Each resource keeps its
-size, and the output differs from the input in 26 bytes. `CODE 1` is not
-touched.
+size, and the output differs from the input in 88 bytes.
 
 1. **The addressing gate.** `CODE 2` (Init) calls `Gestalt('addr')`. When bit 0
    (32-bit addressing) is set, it raises fatal string 46, "To use the Apple IIe
    Card, you must turn 32-bit addressing off". One `beq.b` becomes `bra.b`.
-2. **The 68030-class card base.** On LC-family Macs without a 68020 (LC II,
-   LC III, Color Classic and similar; the check is `SysEnvirons` processor and
+2. **The card base.** On LC-family Macs without a 68020 (LC II, LC III, Color
+   Classic and similar; the check is `SysEnvirons` processor and
    `Gestalt('sltc')`), Init replaces the card base the Slot Manager found
-   (`$FEE00000`) with `$50FC0000`. It then hooks `SwapMMUMode` so VIA2 PB3,
-   the connector's `/FC3` line, tracks the addressing mode. The card answers at
-   `$FC0000` only in the 24-bit map. In the 32-bit map it answers in slot E's
-   space, where its register block repeats every 1 MB because it decodes only
-   A19 to A0 (Macintosh LC Developer Note "Addressing guidelines"; Snow's
-   `core/src/mac/maclc/pds_iie/mod.rs`). So when `MMU32Bit` is set, the patch
-   keeps `$FEE00000` and installs no hook. The original two instructions now
-   sit in the unreachable `Fatal(46)` call and run only in 24-bit mode.
-   Without this change the LC III fails in 32-bit mode with fatal error
-   #10019; the LC II happens to survive, because its V8 decodes A23 to A0
-   either way.
-3. **SIZE -1.** Sets `is32BitCompatible` (flags `$5840` to `$58C0`).
+   (`$FEE00000`) with `$50FC0000`, which reaches the card only in the 24-bit
+   map, and hooks `SwapMMUMode`. When `MMU32Bit` is set, the patched Init keeps
+   `$FEE00000` and installs the hook on every machine, the 68020 LC included.
+3. **The `SwapMMUMode` hook.** In `CODE 1`, Apple's hook calls the original
+   routine, then makes VIA2 PB3 (`/FC3`) follow `MMU32Bit`. The patched hook does
+   the same if the app started in 24-bit mode. If it started in 32-bit mode, it
+   always leaves the bit clear. Quitting still removes the hook and sets the bit.
+4. **SIZE -1.** Sets `is32BitCompatible` (flags `$5840` to `$58C0`).
 
 ## What the audit found clean
 
@@ -101,6 +111,14 @@ Not audited: the ProDOS File System INIT and the `.PAP` DRVR.
 
 ## How it was verified
 
+- **Real LC III** (36 MB, System 7.1, Virtual Memory off). The patched 2.2.2d1
+  reaches the Applesoft prompt with 32-bit addressing on, and the beep works.
+- **Snow with the card obeying `/FC3`.** Stock Snow ignores `/FC3`, so it also ran
+  the earlier version of this patch, which failed on real Macs. With `/FC3`
+  modelled, that version gives the same two errors as real hardware, and this one
+  reaches the prompt in 32-bit mode on the LC, LC II and LC III, for both app
+  versions. The results and screenshots below are from stock Snow and the earlier
+  version.
 - **Snow** (`harness/snow/`). A small `snow_core` program boots System 7.5.3
   from SCSI with IIe Startup in Startup Items and a IIe Card in the PDS slot,
   saves screenshots at set emulated seconds, and can type into the Mac
@@ -131,6 +149,11 @@ Not audited: the ProDOS File System INIT and the `.PAP` DRVR.
 Snow models the card from documentation and testing, not from its schematics,
 so a real card is still the final word.
 
+On the LC and LC II, PB3 does more than drive `/FC3`: while it is clear, the V8
+chip ignores A31. Normal RAM, ROM and I/O addresses don't change, but a 32-bit
+slot address such as `$FE000000` then reaches RAM. This is untested on a real
+machine, so save your work first.
+
 1. Use a supported Mac, System 7.1 to 7.5.5, with 8 MB of RAM or less first
    and Virtual Memory off. The trap handlers run at interrupt time, and a VM
    page fault there could hang the machine.
@@ -142,8 +165,8 @@ so a real card is still the final word.
 4. Repeat on more than 8 MB of RAM. Memory above 8 MB is only reachable in
    32-bit mode, which makes it the case most likely to expose a hidden 24-bit
    assumption.
-5. Test one 68020 LC and one 68030 or later LC-family Mac. Change 2 only
-   affects the second.
+5. Test a 68020 LC and an LC II. Don't try 68040 machines such as the LC 475 yet:
+   what that VIA2 bit does there has not been checked.
 
 ## Layout
 
