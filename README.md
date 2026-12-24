@@ -2,8 +2,13 @@
 
 Patches Apple's IIe Startup (the Mac side of the Apple IIe Card for LC-family
 Macs) so it runs with 32-bit addressing on. Versions 2.2.1 and 2.2.2d1 are
-supported. Tested on an LC III and an LC475 with the patched 2.2.2d1, and
-with other models in Snow.
+supported. The patched 2.2.2d1 works on a real LC III and LC 475. The LC and
+LC II have only been tested in Snow, an emulator.
+
+Download the patched disk from the
+[latest release](https://github.com/macintoshlibrarian/iie-card-32bit/releases/latest).
+Don't use v1.0 on a real Mac: it only works in emulation. Benjamin Herrenschmidt
+([ozbenh](https://github.com/ozbenh)) found out why and wrote the fix in v1.1.
 
 ![One boot of an emulated LC III: the Memory control panel shows 32-bit addressing on, then the Apple IIe Card runs typed Applesoft](out/proof-32bit-lc3.png)
 
@@ -19,7 +24,8 @@ not the Mac's.
 Two things stopped it:
 
 1. **A deliberate refusal.** At launch the app asks the system whether 32-bit
-   addressing is on and quits if it is. This check guards nothing by itself.
+   addressing is on and quits if it is. Removing the check is not enough,
+   because of the second problem.
 2. **A signal that hides the card's registers.** This is the real problem, and
    it concerns the hardware, not memory. The slot's `/FC3` line tells the card
    which memory map is in use. Measured on a real LC III, the card shows its
@@ -30,7 +36,7 @@ Two things stopped it:
 
 `/FC3` is under software control, through bit 3 of VIA2 port B via the chipset.
 
-The VIA bit tells the chipset whether the mac is in 24 or 32-bit mode which in
+The VIA bit tells the chipset whether the Mac is in 24 or 32-bit mode which in
 turn toggles the `/FC3` line on the PDS slot. So far the only effect we know
 of this bit on the chipset itself is that V8 will ignore address bit 31 in
 24-bit mode. It doesn't seem to even do that on Sonora and later. It can also
@@ -52,8 +58,11 @@ the app behaves as before.
 
 ## Use it
 
-The repo holds no Apple software. Download `Apple IIe Card.zip` from the
-Asimov archive
+The quickest way is the disk image in the
+[latest release](https://github.com/macintoshlibrarian/iie-card-32bit/releases/latest).
+
+To build it yourself, start from Apple's originals, which are not in this repo's
+files. Download `Apple IIe Card.zip` from the Asimov archive
 (https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/hardware/processor/Apple%20IIe%20Card.zip),
 install hfsutils (`brew install hfsutils`), and run:
 
@@ -95,10 +104,11 @@ size, and the output differs from the input in 88 bytes.
 
 ## What the audit found clean
 
-- **Card base addresses.** Both are 32-bit physical addresses that also work in
-  24-bit mode. `$FEE00000` comes from a Slot Manager `sNextTypesRsrc` search,
-  with a fallback for machine type 19. `$50FC0000` is used on the non-68020
-  path. The VIA2 address `$50F26000` is likewise a 32-bit physical address.
+- **Card base addresses.** `$FEE00000` comes from a Slot Manager
+  `sNextTypesRsrc` search, with a fallback for machine type 19. It is a valid
+  address in both modes, but shows the card's registers only while `/FC3` is
+  low. `$50FC0000`, used on the non-68020 path, reaches the card only in the
+  24-bit map. The VIA2 address `$50F26000` is a 32-bit physical address.
 - **Memory Manager.** There are no master-pointer flag pokes, no `$00FFFFFF`
   masks, no `StripAddress` and no `Translate24To32`. Handles are locked with
   `HLock`/`HUnlock`, plus one `HGetState`/`HSetState` pair.
@@ -113,16 +123,22 @@ Not audited: the ProDOS File System INIT and the `.PAP` DRVR.
 
 - **Real LC III** (36 MB, System 7.1, Virtual Memory off). The patched 2.2.2d1
   reaches the Applesoft prompt with 32-bit addressing on, and the beep works.
-- **Snow with the card obeying `/FC3`.** Stock Snow ignores `/FC3`, so it also ran
+  Tested by ozbenh.
+- **Real LC 475.** ozbenh reports the patched 2.2.2d1 working here too.
+- **Ron's Computer Videos** has also tested the patch on real hardware.
+- **Snow with the card obeying `/FC3`.** Run by ozbenh with a modified Snow that is
+  not in this repo. Stock Snow ignores `/FC3`, so it also ran
   the earlier version of this patch, which failed on real Macs. With `/FC3`
   modelled, that version gives the same two errors as real hardware, and this one
   reaches the prompt in 32-bit mode on the LC, LC II and LC III, for both app
-  versions. The results and screenshots below are from stock Snow and the earlier
-  version.
-- **Snow** (`harness/snow/`). A small `snow_core` program boots System 7.5.3
+  versions.
+- **Stock Snow** (`harness/snow/`). A small `snow_core` program boots System 7.5.3
   from SCSI with IIe Startup in Startup Items and a IIe Card in the PDS slot,
   saves screenshots at set emulated seconds, and can type into the Mac
-  (`--type 420:PRINT 6*7\n`). Snow commit `85608d80`.
+  (`--type 420:PRINT 6*7\n`). Snow commit `85608d80`. The table and the
+  screenshots come from v1.0. The v1.1 build was run again in 32-bit mode on the
+  LC III (both app versions) and the LC II (2.2.2d1), and in 24-bit mode on the
+  LC III (2.2.2d1). Each run ended on the same screen as before.
 
   | Machine, mode | Original | Gate removed only | Patched |
   | --- | --- | --- | --- |
@@ -146,8 +162,9 @@ Not audited: the ProDOS File System INIT and the `.PAP` DRVR.
 
 ## Real hardware test plan
 
-Snow models the card from documentation and testing, not from its schematics,
-so a real card is still the final word.
+The LC III and LC 475 are covered. Reports from an LC, LC II or Color Classic are
+the most useful now. Passing in Snow is not enough: v1.0 passed there and failed
+on real Macs.
 
 On the LC and LC II, PB3 does more than drive `/FC3`: while it is clear, the V8
 chip ignores A31. Normal RAM, ROM and I/O addresses don't change, but a 32-bit
@@ -165,8 +182,8 @@ machine, so save your work first.
 4. Repeat on more than 8 MB of RAM. Memory above 8 MB is only reachable in
    32-bit mode, which makes it the case most likely to expose a hidden 24-bit
    assumption.
-5. Test a 68020 LC and an LC II. Don't try 68040 machines such as the LC 475 yet:
-   what that VIA2 bit does there has not been checked.
+5. Open an issue with the Mac model, RAM, System version, app version and what
+   happened, whether it worked or not.
 
 ## Layout
 
