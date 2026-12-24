@@ -1,0 +1,79 @@
+IIe Startup with 32-bit addressing
+Version 1.2, December 2026. The patch is the same as in version 1.1.
+
+Apple's software for the Apple IIe Card refuses to run when 32-bit addressing is on. The copies on this disk are patched to work with it on.
+
+
+WHAT'S ON THIS DISK
+
+2.2.2d1 32-bit
+Apple's last version, from August 1994, patched. Try this one first. It has been tested on a real LC III and LC 475.
+
+2.2.1 32-bit
+Apple's July 1993 version, patched. It has only been tested in an emulator.
+
+PRODOS and BASIC.SYSTEM
+The Apple II system files. There is a copy in each folder. They are not changed.
+
+ProDOS File System
+Apple's extension, version 1.2.1, which lets the Mac use ProDOS disks. It is not changed.
+
+
+HOW TO USE IT
+
+1. Copy the 2.2.2d1 32-bit folder to your hard disk.
+2. In the Memory control panel, turn 32-bit addressing on and Virtual Memory off. Restart.
+3. Open IIe Startup. You should see the Apple IIe screen.
+
+To start ProDOS you need a ProDOS disk with PRODOS and BASIC.SYSTEM on it. If your Mac can't read ProDOS disks, drag ProDOS File System onto your System Folder and restart.
+
+To choose the disk the IIe starts from:
+
+1. Press Control-Command-Esc to open the Option Panel.
+2. Click the SmartPort icon.
+3. Drag your disk to Slot 5, Drive 1.
+4. Click Restart IIe.
+
+
+HOW IT WAS DONE
+
+Two things kept Apple's software from working with 32-bit addressing.
+
+The first was a check. When IIe Startup opens, it asks the Mac whether 32-bit addressing is on. If it is, you get a message and the program quits. The patch skips that check.
+
+The second was the card itself. A signal in the Mac's expansion slot, called /FC3, says whether the Mac is in 24-bit or 32-bit mode. When it says 32-bit, the card hides, and the software can't find it at any address. If you open IIe Startup with 32-bit addressing on, the patch keeps that signal set to 24-bit until you quit. The Mac itself stays in 32-bit mode.
+
+The patch changes 88 bytes in IIe Startup. With 32-bit addressing off, the program works as it did before.
+
+Version 1.0 of the patch only dealt with the first problem properly. It worked in an emulator and failed on real Macs. Please don't use it.
+
+
+WHAT HAS BEEN TESTED
+
+Real Macs: version 2.2.2d1 on an LC III and an LC 475.
+Emulator only: the LC II, and version 2.2.1.
+
+If you try it on an original LC, an LC II or a Color Classic, please say how it went, even if it failed. Save your work first.
+
+https://github.com/macintoshlibrarian/iie-card-32bit
+
+That page also has the patch program and the script that built this disk.
+
+
+THANKS
+
+Benjamin Herrenschmidt (ozbenh) found out why version 1.0 failed on real Macs, wrote the fix, and tested it on an LC III and an LC 475. Benjamin also wrote most of the Apple IIe Card emulation in Snow.
+
+Ron's Computer Videos asked for this on the TinkerDifferent forum in 2022, and tested the patch on real hardware.
+
+Thomas (twvd) and the Snow contributors made the Macintosh emulator used for testing.
+
+The MAME developers made the emulator used for the first tests.
+
+The Asimov archive keeps Apple's original disks available.
+
+Robert Leslie wrote hfsutils, which made this disk.
+
+Macintosh Librarian started the project and publishes it. Claude, Anthropic's AI, wrote the first version of the patch and the tools.
+
+IIe Startup, PRODOS, BASIC.SYSTEM and ProDOS File System are Copyright Apple Computer, Inc. They are shared here for preservation.

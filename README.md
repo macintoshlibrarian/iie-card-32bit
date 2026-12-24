@@ -72,8 +72,9 @@ python3 tools/build_disk.py "Apple IIe Card.zip"
 
 That writes `out/IIe Startup 32-bit.dsk`, a 1.44 MB HFS disk with one folder per
 version (2.2.2d1 and 2.2.1). Each folder holds the patched `IIe Startup` with
-PRODOS and BASIC.SYSTEM beside it, as the app expects. Copy a folder to your
-hard disk.
+PRODOS and BASIC.SYSTEM beside it, as the app expects. Apple's ProDOS File System
+extension and a Read Me with instructions and credits are at the top level. Copy
+a folder to your hard disk.
 
 To patch a copy of IIe Startup you already have, as a MacBinary file:
 
@@ -189,6 +190,7 @@ machine, so save your work first.
 
 - `out/` holds the A/B screenshots, and the built disk once you run `build_disk.py`.
 - `tools/build_disk.py` builds the patched disk from the Asimov zip.
+- `disk/Read Me.txt` is the Read Me that goes on the disk, with the credits.
 - `tools/patch32.py` is the patcher.
 - `tools/disasm68k.py` and `tools/jumptable.py` turn resources into listings.
 - `harness/snow/` holds the Snow harness (`src/main.rs`, `run.sh`).

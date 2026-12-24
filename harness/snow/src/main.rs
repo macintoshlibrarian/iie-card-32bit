@@ -37,6 +37,12 @@ struct Args {
     /// A 5.25" image for the Apple IIe Card's drive 1
     #[arg(long)]
     iie_disk: Option<PathBuf>,
+    /// A 3.5" image for the Mac's floppy drive, inserted at --floppy-at
+    #[arg(long)]
+    floppy: Option<PathBuf>,
+    /// Emulated seconds at which to insert --floppy
+    #[arg(long, default_value_t = 100.0)]
+    floppy_at: f64,
     /// Emulated seconds at which to save a screenshot; the run ends after the last
     #[arg(long, value_delimiter = ',', default_values_t = [60.0, 120.0])]
     shots: Vec<f64>,
@@ -142,6 +148,7 @@ fn main() -> Result<()> {
     let mut keys = key_script(&args.typing)?.into_iter().peekable();
     let mut shots = args.shots.clone();
     shots.sort_by(f64::total_cmp);
+    let mut floppy = args.floppy.clone();
     let mut next = 0;
     let mut last = None;
     while next < shots.len() {
@@ -157,6 +164,11 @@ fn main() -> Result<()> {
             }
         }
         let secs = emulator.get_cycles() as f64 / CYCLES_PER_SECOND;
+        if secs >= args.floppy_at
+            && let Some(image) = floppy.take()
+        {
+            cmd.send(EmulatorCommand::LoadMedia(bus_id::SWIM.into(), "1".into(), image, false))?;
+        }
         while let Some((_, key)) = keys.next_if(|(at, _)| *at <= secs) {
             cmd.send(EmulatorCommand::KeyEvent(key))?;
         }
